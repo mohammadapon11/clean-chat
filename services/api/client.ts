@@ -1,4 +1,5 @@
-import { API_BASE_URL, STORAGE_KEYS } from '@/lib/constants';
+import { API_URL } from '@/lib/config';
+import { STORAGE_KEYS } from '@/lib/constants';
 import { storage } from '@/lib/storage';
 import { ApiErrorDetail, ApiErrorResponse } from '@/types/api.types';
 
@@ -34,9 +35,9 @@ export function setOnUnauthorizedCallback(callback: (() => void) | null) {
 async function request<T>(endpoint: string, method: HttpMethod, options: RequestOptions = {}): Promise<T> {
   const { headers = {}, params, body, signal } = options;
 
-  const cleanBase = API_BASE_URL.replace(/\/+$/, '');
+  // API_URL is already normalized (no trailing slash) by lib/config.ts
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  let url = `${cleanBase}${cleanEndpoint}`;
+  let url = `${API_URL}${cleanEndpoint}`;
 
   if (params) {
     const searchParams = new URLSearchParams();

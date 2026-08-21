@@ -1,8 +1,6 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'https://frontend-task-chatapp.onrender.com/api';
-
-export const WS_BASE_URL =
-  process.env.NEXT_PUBLIC_WS_URL || 'https://frontend-task-chatapp.onrender.com';
+// Re-export from the centralized config module so existing imports keep working.
+// Do NOT add process.env reads here — use lib/config.ts for that.
+export { API_URL as API_BASE_URL, WS_URL as WS_BASE_URL } from '@/lib/config';
 
 export const STORAGE_KEYS = {
   AUTH_TOKEN: 'clean_chat_auth_token',

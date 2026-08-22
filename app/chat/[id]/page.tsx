@@ -1,20 +1,22 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useConversations } from '@/hooks/useConversations';
 import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/common/Button';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { Conversation } from '@/types/conversation.types';
+import { ArrowLeft, ShieldCheck, Info } from 'lucide-react';
+import { Conversation, GroupConversation } from '@/types/conversation.types';
 import { MessageFeed } from '@/components/message/MessageFeed';
 import { MessageInput } from '@/components/message/MessageInput';
+import { GroupDetailsModal } from '@/components/conversation/GroupDetailsModal';
 
 export default function ActiveConversationPage() {
   const params = useParams();
   const router = useRouter();
   const conversationId = params?.id as string;
   const { data: conversations = [], isLoading } = useConversations();
+  const [isGroupDetailsOpen, setIsGroupDetailsOpen] = useState(false);
 
   const conversation = conversations.find((c: Conversation) => c._id === conversationId);
 
@@ -30,12 +32,22 @@ export default function ActiveConversationPage() {
     <div className="flex h-full w-full flex-col overflow-hidden bg-white dark:bg-zinc-950">
       {/* Active Conversation Header */}
       <header className="flex h-16 items-center justify-between border-b border-zinc-200 bg-white/80 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/80 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+        <div
+          className={`flex items-center gap-3 min-w-0 ${
+            isGroup ? 'cursor-pointer hover:opacity-85 transition-opacity' : ''
+          }`}
+          onClick={() => {
+            if (isGroup) setIsGroupDetailsOpen(true);
+          }}
+        >
           {/* Mobile Back Button */}
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => router.push('/chat')}
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push('/chat');
+            }}
             aria-label="Back to conversations"
             className="md:hidden h-9 w-9 text-zinc-600 dark:text-zinc-400"
           >
@@ -58,6 +70,20 @@ export default function ActiveConversationPage() {
             <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
           </div>
         </div>
+
+        {/* Group Info Action Button */}
+        {isGroup && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsGroupDetailsOpen(true)}
+            title="Group info & members"
+            aria-label="Group info & members"
+            className="h-9 w-9 text-zinc-500 hover:text-blue-600 hover:bg-blue-50 dark:text-zinc-400 dark:hover:text-blue-400 dark:hover:bg-blue-950/50"
+          >
+            <Info className="h-4 w-4" />
+          </Button>
+        )}
       </header>
 
       {/* Message Feed Area */}
@@ -69,6 +95,15 @@ export default function ActiveConversationPage() {
       <div className="shrink-0">
         <MessageInput key={conversationId} conversationId={conversationId} />
       </div>
+
+      {/* Group Details Modal */}
+      {isGroup && conversation && (
+        <GroupDetailsModal
+          isOpen={isGroupDetailsOpen}
+          onClose={() => setIsGroupDetailsOpen(false)}
+          conversation={conversation as GroupConversation}
+        />
+      )}
     </div>
   );
 }

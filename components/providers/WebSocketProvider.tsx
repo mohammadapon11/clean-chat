@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { socketClient } from '@/services/socket/socket-client';
 import { normalizeSocketMessage } from '@/lib/socket-normalizer';
 import { QUERY_KEYS } from '@/lib/constants';
+import { notificationSound } from '@/lib/notification-sound';
 import { SocketConnectionStatus } from '@/types/websocket.types';
 import { MessagesResponse } from '@/types/message.types';
 import { Conversation } from '@/types/conversation.types';
@@ -18,10 +19,15 @@ interface WebSocketContextType {
 const WebSocketContext = createContext<WebSocketContextType | undefined>(undefined);
 
 export function WebSocketProvider({ children }: { children: React.ReactNode }) {
-  const { token, isAuthenticated } = useAuth();
+  const { token, user, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<SocketConnectionStatus>(socketClient.getStatus());
   const wasConnectedRef = useRef(false);
+  const userRef = useRef(user);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   // Synchronize socket connection lifecycle with authentication state
   useEffect(() => {
@@ -63,7 +69,23 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
         const message = normalized.message;
         const convId = message.conversation;
 
+        // Extract current user ID reliably (from ref, prop, or cache)
+        const currentUserId =
+          userRef.current?._id ||
+          user?._id ||
+          queryClient.getQueryData<{ _id: string }>(QUERY_KEYS.AUTH.ME)?._id;
+
+        // Determine sender ID
+        const senderId =
+          typeof message.sender === 'string' ? message.sender : message.sender?._id;
+
+        const isFromAnotherUser =
+          !!currentUserId &&
+          !!senderId &&
+          String(senderId).trim() !== String(currentUserId).trim();
+
         // 1. Update TanStack Query infinite messages cache if exists
+        let isNewToCache = true;
         queryClient.setQueryData<InfiniteData<MessagesResponse>>(
           QUERY_KEYS.MESSAGES.LIST(convId),
           (oldData) => {
@@ -77,6 +99,7 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
             );
 
             if (alreadyExists) {
+              isNewToCache = false;
               return oldData;
             }
 
@@ -98,7 +121,12 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
           }
         );
 
-        // 2. Update conversation list preview and timestamp in cache
+        // 2. Play notification sound if genuinely new and sent by another user
+        if (isFromAnotherUser && isNewToCache) {
+          notificationSound.play(message._id);
+        }
+
+        // 3. Update conversation list preview and timestamp in cache
         queryClient.setQueryData<Conversation[]>(
           QUERY_KEYS.CONVERSATIONS.ALL,
           (oldConversations) => {
@@ -162,7 +190,7 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
       socket.off('message:new', handleNewMessage);
       socket.off('conversation:updated', handleConversationUpdated);
     };
-  }, [isAuthenticated, queryClient, status]);
+  }, [isAuthenticated, queryClient, status, user?._id]);
 
   const value = useMemo<WebSocketContextType>(
     () => ({

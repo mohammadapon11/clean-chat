@@ -6,12 +6,14 @@ import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/common/Button';
 import { ConversationList } from '@/components/conversation/ConversationList';
 import { NewDirectChatModal } from '@/components/conversation/NewDirectChatModal';
-import { LogOut, Search, UserPlus, X } from 'lucide-react';
+import { NewGroupModal } from '@/components/conversation/NewGroupModal';
+import { LogOut, Search, UserPlus, Users, X } from 'lucide-react';
 
 export function ChatSidebar() {
   const { user, logout } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
+  const [isNewGroupModalOpen, setIsNewGroupModalOpen] = useState(false);
 
   return (
     <>
@@ -31,6 +33,17 @@ export function ChatSidebar() {
           </div>
 
           <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsNewGroupModalOpen(true)}
+              title="Create a new group"
+              aria-label="Create a new group"
+              className="h-9 w-9 text-zinc-600 hover:text-blue-600 hover:bg-blue-50 dark:text-zinc-300 dark:hover:text-blue-400 dark:hover:bg-blue-950/50"
+            >
+              <Users className="h-4 w-4" />
+            </Button>
+
             <Button
               variant="ghost"
               size="icon"
@@ -92,6 +105,12 @@ export function ChatSidebar() {
       <NewDirectChatModal
         isOpen={isNewChatModalOpen}
         onClose={() => setIsNewChatModalOpen(false)}
+      />
+
+      {/* New Group Modal */}
+      <NewGroupModal
+        isOpen={isNewGroupModalOpen}
+        onClose={() => setIsNewGroupModalOpen(false)}
       />
     </>
   );

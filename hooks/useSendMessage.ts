@@ -32,14 +32,18 @@ export function useSendMessage(conversationId: string, options?: SendMessageOpti
             };
           }
 
-          // Append to the first page (or page with recent messages) without duplicating
+          // Check if message already exists in any cached page
+          const alreadyExists = oldData.pages.some((page) =>
+            page.messages?.some((m) => m._id === newMessage._id)
+          );
+          if (alreadyExists) return oldData;
+
+          // Append to recent page (index 0)
           const updatedPages = oldData.pages.map((page, index) => {
             if (index === 0) {
-              const alreadyExists = page.messages.some((m) => m._id === newMessage._id);
-              if (alreadyExists) return page;
               return {
                 ...page,
-                messages: [...page.messages, newMessage],
+                messages: [...(page.messages || []), newMessage],
               };
             }
             return page;

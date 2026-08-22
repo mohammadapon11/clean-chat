@@ -59,6 +59,54 @@ export function formatConversationTime(dateString: string | Date | undefined): s
 }
 
 /**
+ * Formats a date for grouping messages in a feed:
+ * - Today: "Today"
+ * - Yesterday: "Yesterday"
+ * - Within this year: "October 12"
+ * - Older: "October 12, 2025"
+ */
+export function formatMessageDateGroup(dateString: string | Date | undefined): string {
+  if (!dateString) return '';
+  const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
+  if (isNaN(date.getTime())) return '';
+
+  const now = new Date();
+  const isToday =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear();
+
+  if (isToday) {
+    return 'Today';
+  }
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const isYesterday =
+    date.getDate() === yesterday.getDate() &&
+    date.getMonth() === yesterday.getMonth() &&
+    date.getFullYear() === yesterday.getFullYear();
+
+  if (isYesterday) {
+    return 'Yesterday';
+  }
+
+  const isThisYear = date.getFullYear() === now.getFullYear();
+  if (isThisYear) {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'long',
+      day: 'numeric',
+    }).format(date);
+  }
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+}
+
+/**
  * Extracts initials from a user or group name (e.g. "Ada Lovelace" -> "AL")
  */
 export function getInitials(name?: string): string {

@@ -5,8 +5,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { useConversations } from '@/hooks/useConversations';
 import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/common/Button';
-import { ArrowLeft, MessageSquare, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Conversation } from '@/types/conversation.types';
+import { MessageFeed } from '@/components/message/MessageFeed';
+import { MessageInput } from '@/components/message/MessageInput';
 
 export default function ActiveConversationPage() {
   const params = useParams();
@@ -25,7 +27,7 @@ export default function ActiveConversationPage() {
     : conversation?.participant?.phone || 'Direct Chat';
 
   return (
-    <div className="flex h-full w-full flex-col bg-white dark:bg-zinc-950">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-white dark:bg-zinc-950">
       {/* Active Conversation Header */}
       <header className="flex h-16 items-center justify-between border-b border-zinc-200 bg-white/80 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/80 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -58,17 +60,14 @@ export default function ActiveConversationPage() {
         </div>
       </header>
 
-      {/* Main Conversation Body Placeholder for Phase 3 */}
-      <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-zinc-50/50 dark:bg-zinc-950/50">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 shadow-inner mb-4">
-          <MessageSquare className="h-8 w-8" />
-        </div>
-        <h3 className="text-base font-semibold text-zinc-800 dark:text-zinc-200">
-          Chat with {name}
-        </h3>
-        <p className="mt-1.5 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">
-          Conversation initialized. Message history feed, composer, and sending logic will be connected in Phase 5.
-        </p>
+      {/* Message Feed Area */}
+      <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+        <MessageFeed key={conversationId} conversationId={conversationId} conversation={conversation} />
+      </div>
+
+      {/* Message Composer */}
+      <div className="shrink-0">
+        <MessageInput key={conversationId} conversationId={conversationId} />
       </div>
     </div>
   );

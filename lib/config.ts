@@ -29,7 +29,7 @@ function validate(value: string | undefined, key: string): string {
   if (!value || value.trim() === '') {
     throw new Error(
       `[config] Required environment variable "${key}" is missing or empty.\n` +
-        `Copy .env.example to .env.local and fill in the values.`
+      `Copy .env.example to .env.local and fill in the values.`
     );
   }
   return value.trim();

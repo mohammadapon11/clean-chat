@@ -1,14 +1,39 @@
-# Chat API Specification
+# Clean Chat API Specification & Protocol Documentation
 
-Base URL: `https://frontend-task-chatapp.onrender.com/api`  
-WebSocket URL: `https://frontend-task-chatapp.onrender.com`
+> **Base REST API URL**: `https://frontend-task-chatapp.onrender.com/api`  
+> **WebSocket URL**: `https://frontend-task-chatapp.onrender.com`  
+> **Authentication**: Bearer Token (JWT via `Authorization: Bearer <token>`) & Socket.IO Handshake Auth (`auth: { token: "<jwt>" }`)
 
 ---
 
-## 1. Authentication
+## Table of Contents
+1. [Overview & Architectural Conventions](#1-overview--architectural-conventions)
+2. [Authentication Endpoints](#2-authentication-endpoints)
+3. [User Endpoints](#3-user-endpoints)
+4. [Direct Conversation Endpoints](#4-direct-conversation-endpoints)
+5. [Group Conversation & Governance Endpoints](#5-group-conversation--governance-endpoints)
+6. [Message Endpoints & Pagination](#6-message-endpoints--pagination)
+7. [Socket.IO Real-Time Event Protocol](#7-socketio-real-time-event-protocol)
+8. [Error Handling & Status Codes](#8-error-handling--status-codes)
+9. [Design Rationale & Proposed Improvements](#9-design-rationale--proposed-improvements)
 
-### `POST /auth/login`
-- **Description**: Single-step login and automatic registration.
+---
+
+## 1. Overview & Architectural Conventions
+
+- **RESTful Resource Layout**: Resources are pluralized (`/users`, `/conversations`, `/messages`).
+- **Unified Identity**: User identity is represented by phone number (`phone`) and display name (`name`).
+- **Data Timestamps**: All server timestamps are ISO 8601 strings in UTC format (e.g., `2026-08-22T06:00:00.000Z`).
+- **Real-Time Dual Pipeline**: Mutations occur over REST with optimistic confirmation; real-time distribution across clients occurs via Socket.IO events.
+
+---
+
+## 2. Authentication Endpoints
+
+### 2.1 Login / Automatic Registration
+- **Endpoint**: `POST /auth/login`
+- **Description**: Authenticates an existing user or automatically provisions a new user if the phone number is unique.
+- **Headers**: `Content-Type: application/json`
 - **Request Body**:
   ```json
   {
@@ -19,22 +44,23 @@ WebSocket URL: `https://frontend-task-chatapp.onrender.com`
 - **Response** (`200 OK` / `201 Created`):
   ```json
   {
-    "token": "JWT_STRING",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
     "user": {
-      "_id": "USER_ID",
+      "_id": "64f1a2b3c4d5e6f7a8b9c0d1",
       "phone": "+15551234567",
       "name": "Ada Lovelace"
     }
   }
   ```
 
-### `GET /auth/me`
-- **Description**: Retrieve current user profile.
+### 2.2 Current User Profile
+- **Endpoint**: `GET /auth/me`
+- **Description**: Returns the profile of the currently authenticated user.
 - **Headers**: `Authorization: Bearer <token>`
 - **Response** (`200 OK`):
   ```json
   {
-    "_id": "USER_ID",
+    "_id": "64f1a2b3c4d5e6f7a8b9c0d1",
     "phone": "+15551234567",
     "name": "Ada Lovelace"
   }
@@ -42,182 +68,277 @@ WebSocket URL: `https://frontend-task-chatapp.onrender.com`
 
 ---
 
-## 2. Users
+## 3. User Endpoints
 
-### `GET /users/search?q={searchTerm}`
-- **Description**: Search for users by name or phone.
-- **Query Parameters**: `q` (string, required)
+### 3.1 Search Users
+- **Endpoint**: `GET /users/search?q={searchTerm}`
+- **Description**: Searches for registered users by matching name or phone number substrings.
 - **Headers**: `Authorization: Bearer <token>`
+- **Query Parameters**:
+  - `q` (string, required): Search term (min 1 character).
 - **Response** (`200 OK`):
   ```json
   [
     {
-      "_id": "USER_ID",
+      "_id": "64f1a2b3c4d5e6f7a8b9c0d2",
       "phone": "+15559876543",
-      "name": "Bob Smith"
+      "name": "Alan Turing"
     }
   ]
   ```
 
 ---
 
-## 3. Direct Conversations
+## 4. Direct Conversation Endpoints
 
-### `GET /conversations`
-- **Description**: List all conversations for the authenticated user (direct and group).
+### 4.1 List All Conversations
+- **Endpoint**: `GET /conversations`
+- **Description**: Returns all conversations (1-on-1 and Group) for the authenticated user, sorted by `updatedAt` descending.
 - **Headers**: `Authorization: Bearer <token>`
 - **Response** (`200 OK`):
   ```json
   [
     {
-      "_id": "CONVERSATION_ID",
+      "_id": "64f1c8a9d0e1f2a3b4c5d6e7",
       "type": "direct",
       "participant": {
-        "_id": "USER_ID",
+        "_id": "64f1a2b3c4d5e6f7a8b9c0d2",
         "phone": "+15559876543",
-        "name": "Bob Smith"
+        "name": "Alan Turing"
       },
       "lastMessage": {
-        "_id": "MSG_ID",
-        "text": "Hello!",
-        "sender": "USER_ID",
-        "createdAt": "2026-08-22T06:00:00.000Z"
+        "_id": "64f1d4e5f6a7b8c9d0e1f2a3",
+        "text": "Hello, is the socket normalizer ready?",
+        "sender": "64f1a2b3c4d5e6f7a8b9c0d2",
+        "createdAt": "2026-08-22T06:05:00.000Z"
       },
-      "updatedAt": "2026-08-22T06:00:00.000Z"
+      "updatedAt": "2026-08-22T06:05:00.000Z"
     }
   ]
   ```
 
-### `POST /conversations`
-- **Description**: Start or retrieve an existing direct conversation.
-- **Headers**: `Authorization: Bearer <token>`
+### 4.2 Start or Retrieve Direct Conversation
+- **Endpoint**: `POST /conversations`
+- **Description**: Initiates a 1-on-1 direct conversation with the specified user. If a conversation already exists between the two users, returns the existing record.
+- **Headers**: `Authorization: Bearer <token>`, `Content-Type: application/json`
 - **Request Body**:
   ```json
   {
-    "userId": "TARGET_USER_ID"
+    "userId": "64f1a2b3c4d5e6f7a8b9c0d2"
   }
   ```
-- **Response** (`200 OK` / `201 Created`): Direct Conversation object.
+- **Response** (`200 OK` / `201 Created`): Direct Conversation Object.
 
 ---
 
-## 4. Group Conversations
+## 5. Group Conversation & Governance Endpoints
 
-### `POST /conversations/group`
-- **Description**: Create a group conversation. Creator is automatically added as participant and admin. Requires at least 2 other participant IDs (3 members total).
-- **Headers**: `Authorization: Bearer <token>`
+### 5.1 Create Group Conversation
+- **Endpoint**: `POST /conversations/group`
+- **Description**: Creates a new group conversation. The creator is automatically added as participant and initial administrator. Requires at least 2 other participant IDs (3 members total minimum).
+- **Headers**: `Authorization: Bearer <token>`, `Content-Type: application/json`
 - **Request Body**:
   ```json
   {
-    "name": "Project Alpha",
-    "participantIds": ["USER_ID_1", "USER_ID_2"]
+    "name": "Frontend Architecture Core",
+    "participantIds": [
+      "64f1a2b3c4d5e6f7a8b9c0d2",
+      "64f1a2b3c4d5e6f7a8b9c0d3"
+    ]
   }
   ```
 - **Response** (`201 Created`):
   ```json
   {
-    "_id": "GROUP_ID",
+    "_id": "64f2a3b4c5d6e7f8a9b0c1d2",
     "type": "group",
-    "name": "Project Alpha",
-    "createdBy": "CREATOR_USER_ID",
-    "admins": ["CREATOR_USER_ID"],
+    "name": "Frontend Architecture Core",
+    "createdBy": "64f1a2b3c4d5e6f7a8b9c0d1",
+    "admins": ["64f1a2b3c4d5e6f7a8b9c0d1"],
     "participants": [
-      { "_id": "USER_1", "name": "User 1", "phone": "+15550000001" },
-      { "_id": "USER_2", "name": "User 2", "phone": "+15550000002" },
-      { "_id": "USER_3", "name": "User 3", "phone": "+15550000003" }
+      { "_id": "64f1a2b3c4d5e6f7a8b9c0d1", "name": "Ada Lovelace", "phone": "+15551234567" },
+      { "_id": "64f1a2b3c4d5e6f7a8b9c0d2", "name": "Alan Turing", "phone": "+15559876543" },
+      { "_id": "64f1a2b3c4d5e6f7a8b9c0d3", "name": "Grace Hopper", "phone": "+15554567890" }
     ],
     "createdAt": "2026-08-22T06:00:00.000Z",
     "updatedAt": "2026-08-22T06:00:00.000Z"
   }
   ```
 
-### `POST /conversations/{id}/participants`
-- **Description**: Add members to group (Admin only).
-- **Headers**: `Authorization: Bearer <token>`
+### 5.2 Add Members to Group
+- **Endpoint**: `POST /conversations/{id}/participants`
+- **Description**: Adds one or more members to an existing group. (Administrator permissions required).
+- **Headers**: `Authorization: Bearer <token>`, `Content-Type: application/json`
 - **Request Body**:
   ```json
   {
-    "userIds": ["USER_ID_4"]
+    "userIds": ["64f1a2b3c4d5e6f7a8b9c0d4"]
   }
   ```
+- **Response** (`200 OK`): Updated Group Conversation Object.
 
-### `POST /conversations/{id}/admins`
-- **Description**: Promote a member to admin (Admin only).
-- **Headers**: `Authorization: Bearer <token>`
+### 5.3 Promote Member to Admin
+- **Endpoint**: `POST /conversations/{id}/admins`
+- **Description**: Promotes an existing group participant to Administrator. (Administrator permissions required).
+- **Headers**: `Authorization: Bearer <token>`, `Content-Type: application/json`
 - **Request Body**:
   ```json
   {
-    "userId": "USER_ID_2"
+    "userId": "64f1a2b3c4d5e6f7a8b9c0d2"
   }
   ```
+- **Response** (`200 OK`): Updated Group Conversation Object.
 
-### `PATCH /conversations/{id}`
-- **Description**: Rename group (Admin only).
-- **Headers**: `Authorization: Bearer <token>`
+### 5.4 Rename Group
+- **Endpoint**: `PATCH /conversations/{id}`
+- **Description**: Modifies the display name of a group. (Administrator permissions required).
+- **Headers**: `Authorization: Bearer <token>`, `Content-Type: application/json`
 - **Request Body**:
   ```json
   {
-    "name": "Project Alpha V2"
+    "name": "Frontend Architecture Core V2"
   }
   ```
+- **Response** (`200 OK`): Updated Group Conversation Object.
 
-### `DELETE /conversations/{id}/participants/{userId}`
-- **Description**: Remove member (Admin only) or leave group (if userId is current user).
+### 5.5 Remove Member or Leave Group
+- **Endpoint**: `DELETE /conversations/{id}/participants/{userId}`
+- **Description**:
+  - If `userId` matches the authenticated user: Leaves the group.
+  - If `userId` is another member: Removes the member from the group (Administrator permissions required).
 - **Headers**: `Authorization: Bearer <token>`
+- **Response** (`200 OK` / `204 No Content`).
 
 ---
 
-## 5. Messages
+## 6. Message Endpoints & Pagination
 
-### `GET /conversations/{id}/messages`
-- **Description**: Retrieve paginated message history.
+### 6.1 Get Message History
+- **Endpoint**: `GET /conversations/{id}/messages`
+- **Description**: Retrieves chronologically reverse-paginated messages for a conversation.
 - **Headers**: `Authorization: Bearer <token>`
 - **Query Parameters**:
-  - `limit` (integer, optional, default: 30)
-  - `before` (ISO string cursor, optional)
+  - `limit` (integer, optional, default: `30`): Number of messages to retrieve per batch.
+  - `before` (ISO 8601 timestamp string, optional): Cursor for loading older messages earlier than this timestamp.
 - **Response** (`200 OK`):
   ```json
   {
     "messages": [
       {
-        "_id": "MSG_ID",
-        "conversation": "CONVERSATION_ID",
+        "_id": "64f1d4e5f6a7b8c9d0e1f2a3",
+        "conversation": "64f1c8a9d0e1f2a3b4c5d6e7",
         "sender": {
-          "_id": "SENDER_ID",
-          "name": "Sender Name",
-          "phone": "+15550000001"
+          "_id": "64f1a2b3c4d5e6f7a8b9c0d2",
+          "name": "Alan Turing",
+          "phone": "+15559876543"
         },
-        "text": "Hello world",
-        "createdAt": "2026-08-22T06:00:00.000Z"
+        "text": "Hello, is the socket normalizer ready?",
+        "createdAt": "2026-08-22T06:05:00.000Z"
       }
     ],
     "hasMore": false
   }
   ```
 
-### `POST /messages`
-- **Description**: Send a message to a direct or group conversation.
-- **Headers**: `Authorization: Bearer <token>`
+### 6.2 Send Message
+- **Endpoint**: `POST /messages`
+- **Description**: Sends a new text message to a conversation. Empty strings or whitespace-only messages are rejected with `400 Bad Request`.
+- **Headers**: `Authorization: Bearer <token>`, `Content-Type: application/json`
 - **Request Body**:
   ```json
   {
-    "conversationId": "CONVERSATION_ID",
-    "text": "Hello world"
+    "conversationId": "64f1c8a9d0e1f2a3b4c5d6e7",
+    "text": "Yes, it handles all edge cases cleanly!"
   }
   ```
-- **Response** (`201 Created`): Message object.
+- **Response** (`201 Created`):
+  ```json
+  {
+    "_id": "64f1d4e5f6a7b8c9d0e1f2a4",
+    "conversation": "64f1c8a9d0e1f2a3b4c5d6e7",
+    "sender": "64f1a2b3c4d5e6f7a8b9c0d1",
+    "text": "Yes, it handles all edge cases cleanly!",
+    "createdAt": "2026-08-22T06:05:30.000Z"
+  }
+  ```
 
 ---
 
-## 6. Socket.IO Real-Time Protocol
+## 7. Socket.IO Real-Time Event Protocol
 
-- **Connection Origin**: Host root (`NEXT_PUBLIC_WS_URL`)
-- **Handshake Authentication**:
-  ```js
-  io(WS_URL, {
-    auth: { token: JWT_STRING }
-  })
+### 7.1 Connection & Handshake Authentication
+- **Host**: `https://frontend-task-chatapp.onrender.com` (Root origin, not `/api`)
+- **Transport**: `websocket`, fallback to `polling`
+- **Client Handshake**:
+  ```typescript
+  import { io } from 'socket.io-client';
+
+  const socket = io('https://frontend-task-chatapp.onrender.com', {
+    auth: { token: '<JWT_TOKEN>' },
+    reconnection: true,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+  });
   ```
-- **Events (Server $\to$ Client)**:
-  - `message:new`: Broadcasts new incoming message payload.
-  - `conversation:updated`: Broadcasts group/conversation modification event.
+
+### 7.2 Server $\to$ Client Events
+
+#### `message:new`
+- **Trigger**: Emitted whenever any participant posts a message to a conversation the current user belongs to.
+- **Payload Shape**:
+  ```json
+  {
+    "_id": "64f1d4e5f6a7b8c9d0e1f2a4",
+    "conversation": "64f1c8a9d0e1f2a3b4c5d6e7",
+    "sender": "64f1a2b3c4d5e6f7a8b9c0d1",
+    "text": "Real-time message payload",
+    "createdAt": "2026-08-22T06:05:30.000Z"
+  }
+  ```
+
+#### `conversation:updated`
+- **Trigger**: Emitted when group metadata changes (e.g. member added/removed, group renamed, admin promoted).
+- **Payload Shape**: Group Conversation Object or event metadata.
+
+---
+
+## 8. Error Handling & Status Codes
+
+Standard API error responses adhere to the following schema:
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Phone number is required",
+    "details": [
+      {
+        "path": "phone",
+        "message": "Phone number must be in international or valid numerical format"
+      }
+    ]
+  }
+}
+```
+
+| HTTP Status | Meaning | Typical Scenario |
+| :--- | :--- | :--- |
+| **`200 OK`** | Success | Entity retrieved or updated |
+| **`201 Created`** | Created | New user, conversation, or message created |
+| **`204 No Content`** | Deleted | Member removed or user left group |
+| **`400 Bad Request`** | Validation Failure | Empty message text, missing parameters |
+| **`401 Unauthorized`** | Missing or Invalid Token | Token expired or invalid signature |
+| **`403 Forbidden`** | Permission Denied | Non-admin attempting to rename group or remove member |
+| **`404 Not Found`** | Resource Not Found | Conversation or message ID does not exist |
+| **`422 Unprocessable`** | Semantic Error | Creating a group with fewer than 2 other members |
+| **`500 Internal Error`** | Server Fault | Unexpected backend failure |
+
+---
+
+## 9. Design Rationale & Proposed Improvements
+
+1. **Strict Socket Normalizer (`lib/socket-normalizer.ts`)**:
+   - Rather than assuming the socket event always matches the REST GET schema, the client validates all fields. If critical fields (`text`, `sender`, `conversation`) are missing or malformed, it triggers targeted React Query cache invalidation instead of creating ghost messages with fabricated data.
+2. **Cursor-Based Message Pagination**:
+   - The `before` query parameter avoids offset-drift bugs that occur in real-time chat when new incoming messages shift integer offsets.
+3. **Idempotency & Message Deduplication**:
+   - Incoming socket events and outgoing REST confirmations are deduplicated in TanStack Query using unique `_id` checks across all cached pages.

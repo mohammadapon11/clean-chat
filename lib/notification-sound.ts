@@ -11,6 +11,7 @@
  */
 
 class NotificationSoundManager {
+  private isMuted = false;
   private audioContext: AudioContext | null = null;
   private audioBuffer: AudioBuffer | null = null;
   private isUnlocked = false;
@@ -21,9 +22,35 @@ class NotificationSoundManager {
 
   constructor() {
     if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('clean_chat_sound_muted');
+        if (stored !== null) {
+          this.isMuted = stored === 'true';
+        }
+      } catch {
+        // Ignore localStorage error
+      }
       this.initUserGestureUnlock();
       this.preloadAudio();
     }
+  }
+
+  public getMuted(): boolean {
+    return this.isMuted;
+  }
+
+  public setMuted(muted: boolean): void {
+    this.isMuted = muted;
+    try {
+      localStorage.setItem('clean_chat_sound_muted', String(muted));
+    } catch {
+      // Ignore localStorage error
+    }
+  }
+
+  public toggleMuted(): boolean {
+    this.setMuted(!this.isMuted);
+    return this.isMuted;
   }
 
   /**
@@ -119,7 +146,7 @@ class NotificationSoundManager {
    * @param messageId Optional message ID for deduplication.
    */
   public play(messageId?: string): void {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || this.isMuted) return;
 
     // Deduplication check: Do not play if message ID has already been played
     if (messageId) {

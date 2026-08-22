@@ -169,6 +169,38 @@ export function LoginForm() {
           Continue to Chat
         </Button>
       </form>
+
+      {/* Demo Test Profiles for Reviewers */}
+      <div className="mt-6 pt-6 border-t border-zinc-100 dark:border-zinc-800">
+        <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-2.5 text-center">
+          Quick Demo Accounts (1-Click Test)
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { name: 'Ada Lovelace', phone: '+15551234567' },
+            { name: 'Alan Turing', phone: '+15559876543' },
+            { name: 'Grace Hopper', phone: '+15554567890' },
+          ].map((demo) => (
+            <button
+              key={demo.phone}
+              type="button"
+              onClick={() => {
+                setPhone(demo.phone);
+                setName(demo.name);
+                setErrors({});
+              }}
+              className="flex flex-col items-center justify-center p-2 rounded-xl border border-zinc-200 bg-zinc-50/70 hover:bg-blue-50 hover:border-blue-300 dark:border-zinc-800 dark:bg-zinc-800/50 dark:hover:bg-blue-950/40 dark:hover:border-blue-700 transition-all text-center group cursor-pointer"
+            >
+              <span className="text-xs font-medium text-zinc-800 dark:text-zinc-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate w-full">
+                {demo.name.split(' ')[0]}
+              </span>
+              <span className="text-[10px] text-zinc-400 dark:text-zinc-500 truncate w-full">
+                {demo.phone.slice(-4)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
